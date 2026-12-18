@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Emberfall Duels — a card battler</title>
+<style>
+  :root{
+    --bg:#17100d; --panel:#241811; --panel2:#2e1f14; --line:#4a3320;
+    --ink:#f3e5d3; --dim:#c9a97e; --ember:#ff8a3c; --ember2:#ffb347;
+    --blood:#e5484d; --leaf:#7bc47f; --sky:#6cb8e8; --gold:#f5c542;
+    --card:#f7ead2; --cardink:#33241a;
+  }
+  *{box-sizing:border-box; margin:0; padding:0; user-select:none;}
+  html,body{height:100%;}
+  body{
+    font-family:Georgia,'Times New Roman',serif; color:var(--ink);
+    background:
+      radial-gradient(1100px 520px at 50% -8%, #4a2413 0%, transparent 60%),
+      radial-gradient(900px 600px at 85% 110%, #33200f 0%, transparent 55%),
+      linear-gradient(180deg,#1d130c,#120b08);
+    overflow:hidden;
+  }
+  #app{height:100vh; display:flex; flex-direction:column; padding:10px 14px; gap:8px;}
+  .hidden{display:none !important;}
+
+  /* ---------- title / end screens ---------- */
+  .screen{flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px; text-align:center;}
+  .flame{font-size:64px; filter:drop-shadow(0 0 22px rgba(255,138,60,.75)); animation:flick 1.6s ease-in-out infinite;}
+  @keyframes flick{0%,100%{transform:scale(1) rotate(-2deg)}50%{transform:scale(1.08) rotate(2deg)}}
+  h1.logo{font-size:64px; letter-spacing:3px; color:var(--ember2);
+    text-shadow:0 0 26px rgba(255,120,40,.55), 0 3px 0 #5a2c10;}
+  h1.logo span{color:var(--ink);}
+  .tagline{color:var(--dim); font-size:18px; font-style:italic; max-width:640px; line-height:1.5;}
+  .rules{background:rgba(36,24,17,.85); border:1px solid var(--line); border-radius:14px;
+    padding:16px 22px; max-width:660px; text-align:left; font-size:15.5px; line-height:1.65; color:var(--ink);}
+  .rules b{color:var(--ember2);}
+  .bigbtn{font-family:inherit; font-size:22px; font-weight:bold; letter-spacing:1px; cursor:pointer;
+    color:#2a1607; background:linear-gradient(180deg,var(--ember2),var(--ember));
+    border:2px solid #8a4d1c; border-radius:14px; padding:14px 46px;
+    box-shadow:0 6px 22px rgba(255,138,60,.35), inset 0 1px 0 #ffe3b3;}
+  .bigbtn:hover{filter:brightness(1.08);}
+  .bigbtn:active{transform:translateY(2px);}
+  .hint{color:var(--dim); font-size:13.5px;}
+  h1.end{font-size:58px; letter-spacing:2px;}
+  h1.win{color:var(--gold); text-shadow:0 0 30px rgba(245,197,66,.6);}
+  h1.lose{color:#9aa3ad; text-shadow:0 0 24px rgba(120,130,140,.5);}
+  .stats{display:flex; gap:14px;}
+  .stat{background:rgba(36,24,17,.9); border:1px solid var(--line); border-radius:12px; padding:12px 20px; min-width:118px;}
+  .stat .v{font-size:30px; font-weight:bold; color:var(--ember2);}
+  .stat .k{font-size:12.5px; color:var(--dim); letter-spacing:1px; text-transform:uppercase; margin-top:2px;}
+
+  /* ---------- battle table ---------- */
+  #table{flex:1; display:flex; flex-direction:column; gap:6px; min-height:0;}
+  .heroRow{display:flex; align-items:center; gap:14px; padding:4px 12px;
+    background:linear-gradient(180deg,rgba(46,31,20,.92),rgba(36,24,17,.92));
+    border:1px solid var(--line); border-radius:14px;}
+  .portrait{width:46px; height:46px; border-radius:50%; flex:none; display:flex; align-items:center; justify-content:center;
+    font-size:24px; border:3px solid var(--line); background:radial-gradient(circle at 35% 30%,#5a3a1e,#2a1a0e);}
+  .portrait.foe{background:radial-gradient(circle at 35% 30%,#4a2430,#241016);}
+  .heroInfo{min-width:150px;}
+  .heroName{font-size:19px; font-weight:bold; letter-spacing:.5px;}
+  .heroSub{font-size:12.5px; color:var(--dim); font-style:italic;}
+  .hpbar{flex:1; max-width:340px; height:20px; background:#140d09; border:1px solid var(--line);
+    border-radius:10px; overflow:hidden; position:relative;}
+  .hpfill{height:100%; background:linear-gradient(90deg,#b8323a,var(--blood)); transition:width .45s ease;}
+  .hpfill.good{background:linear-gradient(90deg,#3f8f4f,var(--leaf));}
+  .hptext{position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    font-size:13px; font-weight:bold; text-shadow:0 1px 2px #000;}
+  .mana{display:flex; align-items:center; gap:4px; margin-left:auto;}
+  .crystal{width:17px; height:17px; transform:rotate(45deg); border-radius:4px;
+    background:#241811; border:1.5px solid var(--line);}
+  .crystal.on{background:linear-gradient(135deg,#9fd8ff,var(--sky)); border-color:#bfe6ff;
+    box-shadow:0 0 8px rgba(108,184,232,.8);}
+  .manatext{font-size:15px; font-weight:bold; color:var(--sky); margin-left:6px; min-width:44px;}
+  .deckInfo{font-size:13px; color:var(--dim); min-width:86px; text-align:right;}
+  .targetable{cursor:pointer; outline:3px solid var(--blood); outline-offset:2px;
+    animation:pulse .8s ease-in-out infinite;}
+  @keyframes pulse{0%,100%{outline-color:rgba(229,72,77,.45)}50%{outline-color:rgba(229,72,77,1)}}
+  .shake{animation:shake .4s ease;}
+  @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
+
+  .hand{display:flex; justify-content:center; align-items:flex-end; gap:8px; min-height:0; padding:11px 0 9px;}
+  .hand.foe{min-height:62px; align-items:flex-start; padding:2px 0;}
+  .cardback{width:42px; height:58px; border-radius:8px; flex:none; margin-left:-14px;
+    background:repeating-linear-gradient(45deg,#3a2113 0 6px,#2c180d 6px 12px);
+    border:2px solid #6b4423; box-shadow:0 3px 8px rgba(0,0,0,.5);
+    display:flex; align-items:center; justify-content:center; font-size:20px; color:var(--ember);}
+  .cardback:first-child{margin-left:0;}
+
+  .board{flex:1; display:flex; flex-direction:column; justify-content:center; gap:10px; min-height:0;
+    background:radial-gradient(760px 300px at 50% 50%, rgba(255,138,60,.10), transparent 70%);
+    border:1px dashed rgba(74,51,32,.8); border-radius:16px; padding:8px;}
+  .row{display:flex; justify-content:center; align-items:center; gap:12px; min-height:0; padding:9px 0;}
+  .rowLabel{position:absolute; }
+  .emptyNote{color:rgba(201,169,126,.55); font-style:italic; font-size:15px;}
+
+  .card{width:98px; height:138px; border-radius:12px; flex:none; position:relative;
+    background:linear-gradient(180deg,#fdf3dd,var(--card) 55%,#ecd9b4);
+    color:var(--cardink); border:2.5px solid #8a6a3f;
+    box-shadow:0 6px 16px rgba(0,0,0,.55); padding:7px 8px;
+    display:flex; flex-direction:column; transition:transform .15s ease, box-shadow .15s ease;}
+  .card .art{height:36px; border-radius:8px; display:flex; align-items:center; justify-content:center;
+    font-size:36px; border:1.5px solid rgba(90,60,30,.45);}
+  .card .cname{font-size:13.5px; font-weight:bold; text-align:center; margin-top:5px; line-height:1.15; min-height:31px;}
+  .card .ctext{font-size:11.5px; text-align:center; color:#5a4230; line-height:1.3; flex:1;}
+  .card .cost{position:absolute; top:-9px; left:-9px; width:32px; height:32px; border-radius:50%;
+    background:radial-gradient(circle at 35% 30%,#bfe6ff,var(--sky) 65%,#2f6f9f);
+    color:#fff; font-weight:bold; font-size:17px; display:flex; align-items:center; justify-content:center;
+    border:2px solid #dcefff; box-shadow:0 2px 6px rgba(0,0,0,.5); z-index:2;}
+  .card .atk,.card .hp{position:absolute; bottom:-9px; width:34px; height:34px; border-radius:50%;
+    color:#fff; font-weight:bold; font-size:17px; display:flex; align-items:center; justify-content:center;
+    border:2px solid rgba(255,255,255,.85); box-shadow:0 2px 6px rgba(0,0,0,.5); z-index:2;}
+  .card .atk{left:-9px; background:radial-gradient(circle at 35% 30%,#ffc46b,#d98a1f 70%);}
+  .card .hp{right:-9px; background:radial-gradient(circle at 35% 30%,#ff9aa0,var(--blood) 70%);}
+  .card .hp.hurt{background:radial-gradient(circle at 35% 30%,#ff6b72,#a81f28 70%);}
+  .card.spell{border-color:#5b7fa6;}
+  .card.rare{border-color:#7a5fc0; box-shadow:0 6px 18px rgba(122,95,192,.45);}
+  .card.epic{border-color:var(--gold); box-shadow:0 6px 20px rgba(245,197,66,.5);}
+  .card.inhand{cursor:pointer;}
+  .card.inhand:hover{transform:translateY(-14px) scale(1.05); z-index:5;}
+  .card.inhand.unplayable{filter:grayscale(.75) brightness(.72); cursor:not-allowed;}
+  .card.inhand.unplayable:hover{transform:none;}
+  .card.selected{outline:3.5px solid var(--ember); outline-offset:2px; transform:translateY(-10px);}
+  .card.onboard{width:92px; height:128px;}
+  .card.onboard.ready{cursor:pointer; box-shadow:0 0 0 2.5px var(--leaf), 0 6px 16px rgba(0,0,0,.55);}
+  .card.onboard.ready:hover{transform:translateY(-6px);}
+  .card.onboard.tired{filter:saturate(.55) brightness(.85);}
+  .card.guard{border-style:double; border-width:5px;}
+  .kw{display:inline-block; background:#5a3a1e; color:#ffe3b3; border-radius:6px;
+    padding:0 6px; font-size:10.5px; font-weight:bold; letter-spacing:.4px; margin-bottom:2px;}
+  .dmgFloat{position:absolute; top:38%; left:50%; transform:translateX(-50%); z-index:9;
+    font-size:34px; font-weight:bold; color:#ff5a5a; text-shadow:0 2px 4px #000;
+    animation:floatUp 1s ease forwards; pointer-events:none;}
+  .healFloat{color:#8fe89a;}
+  @keyframes floatUp{0%{opacity:0; margin-top:10px}25%{opacity:1}100%{opacity:0; margin-top:-46px}}
+
+  #midbar{display:flex; align-items:center; gap:14px; padding:2px 4px;}
+  #turnBanner{font-size:17px; font-weight:bold; letter-spacing:1px; color:var(--ember2); min-width:190px;}
+  #log{flex:1; font-size:14px; color:var(--dim); font-style:italic; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  #endTurn{font-family:inherit; font-size:17px; font-weight:bold; cursor:pointer; flex:none;
+    color:#2a1607; background:linear-gradient(180deg,var(--ember2),var(--ember));
+    border:2px solid #8a4d1c; border-radius:12px; padding:10px 30px;
+    box-shadow:0 4px 14px rgba(255,138,60,.35);}
+  #endTurn:disabled{filter:grayscale(.8) brightness(.65); cursor:default; box-shadow:none;}
+  #endTurn:not(:disabled):hover{filter:brightness(1.09);}
+  .foot{font-size:12px; color:rgba(201,169,126,.7); text-align:center;}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- title -->
+  <div id="titleScreen" class="screen">
+    <div class="flame">🔥</div>
+    <h1 class="logo">EMBERFALL <span>DUELS</span></h1>
+    <div class="tagline">Two pyromancers. One smouldering table. Build your board, guard your
+      hero, and burn the Ashen Warlock down to cinders.</div>
+    <div class="rules">
+      <b>How to play</b> — You and the Warlock start at <b>30 life</b>. Each turn your mana
+      grows by one and refills; click a glowing card in your hand to play it. Click one of your
+      ready minions, then click an enemy minion or the Warlock to attack. Minions with
+      <b>Guard</b> must be attacked first; <b>Rush</b> minions strike the turn they land.
+      Empty the enemy deck and fatigue will do the rest. First hero to 0 life loses.
+    </div>
+    <button class="bigbtn" id="startBtn">⚔️ &nbsp;Begin the Duel</button>
+    <div class="hint">Mouse to play · Enter to start · E ends your turn · R restarts</div>
+  </div>
+
+  <!-- battle -->
+  <div id="table" class="hidden">
+    <div class="heroRow" id="foeHero">
+      <div class="portrait foe">🧙</div>
+      <div class="heroInfo">
+        <div class="heroName">The Ashen Warlock</div>
+        <div class="heroSub">keeper of the cold hearth</div>
+      </div>
+      <div class="hpbar"><div class="hpfill" id="foeHpFill"></div><div class="hptext" id="foeHpText"></div></div>
+      <div class="mana" id="foeMana"></div>
+      <div class="deckInfo" id="foeDeck"></div>
+    </div>
+    <div class="hand foe" id="foeHand"></div>
+    <div class="board">
+      <div class="row" id="foeBoard"></div>
+      <div class="row" id="myBoard"></div>
+    </div>
+    <div id="midbar">
+      <div id="turnBanner"></div>
+      <div id="log"></div>
+      <button id="endTurn">End Turn ⏭</button>
+    </div>
+    <div class="hand" id="myHand"></div>
+    <div class="heroRow" id="myHero">
+      <div class="portrait">🔥</div>
+      <div class="heroInfo">
+        <div class="heroName">You, Ember Adept</div>
+        <div class="heroSub">last spark of the Emberfall</div>
+      </div>
+      <div class="hpbar"><div class="hpfill good" id="myHpFill"></div><div class="hptext" id="myHpText"></div></div>
+      <div class="mana" id="myMana"></div>
+      <div class="deckInfo" id="myDeck"></div>
+    </div>
+  </div>
+
+  <!-- end -->
+  <div id="endScreen" class="screen hidden">
+    <div class="flame" id="endIcon">🏆</div>
+    <h1 class="end win" id="endTitle">Victory!</h1>
+    <div class="tagline" id="endText"></div>
+    <div class="stats">
+      <div class="stat"><div class="v" id="stTurns">0</div><div class="k">Turns</div></div>
+      <div class="stat"><div class="v" id="stCards">0</div><div class="k">Cards played</div></div>
+      <div class="stat"><div class="v" id="stDmg">0</div><div class="k">Damage dealt</div></div>
+      <div class="stat"><div class="v" id="stLife">0</div><div class="k">Life left</div></div>
+    </div>
+    <button class="bigbtn" id="againBtn">🔁 &nbsp;Duel Again</button>
+    <div class="hint">Press Enter or R for a rematch</div>
+  </div>
+
+  <div class="foot">Emberfall Duels · an original card game · plays fully offline</div>
+</div>
+
+<script>
+'use strict';
+/* ================= seeded rng ================= */
+const params = new URLSearchParams(location.search);
+let seed = (parseInt(params.get('seed') || '20261218', 10) >>> 0) || 1;
+function rnd(){ seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; seed >>>= 0; return seed / 4294967296; }
+function shuffle(a){ for (let i = a.length - 1; i > 0; i--){ const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+
+/* ================= card pool =================
+   kind: minion | spell. kw: guard / rush. fx: battlecry or spell effect. */
+const POOL = [
+  { id:'imp',    name:'Cinder Imp',       cost:1, atk:2, hp:1, art:'👺', bg:'#f6c9a0', text:'', rarity:'common' },
+  { id:'sprite', name:'Ember Sprite',     cost:1, atk:1, hp:2, art:'🧚', bg:'#ffe3b3', text:'<span class="kw">RUSH</span>', kw:'rush', rarity:'common' },
+  { id:'hound',  name:'Ash Hound',        cost:2, atk:3, hp:2, art:'🐺', bg:'#d8c8b8', text:'', rarity:'common' },
+  { id:'acolyte',name:'Hearth Acolyte',   cost:2, atk:2, hp:3, art:'🕯️', bg:'#fdeec9', text:'Battlecry: restore 3 life to your hero.', fx:{heal:3}, rarity:'common' },
+  { id:'golem',  name:'Slag Golem',       cost:3, atk:2, hp:5, art:'🗿', bg:'#cfc4b8', text:'<span class="kw">GUARD</span>', kw:'guard', rarity:'common' },
+  { id:'fox',    name:'Flame Fox',        cost:3, atk:4, hp:2, art:'🦊', bg:'#ffd2a8', text:'<span class="kw">RUSH</span>', kw:'rush', rarity:'common' },
+  { id:'seer',   name:'Smoke Seer',       cost:3, atk:2, hp:4, art:'🔮', bg:'#d9c8f2', text:'Battlecry: draw a card.', fx:{draw:1}, rarity:'rare' },
+  { id:'knight', name:'Charcoal Knight',  cost:4, atk:4, hp:5, art:'♞',  bg:'#e2d5c0', text:'', rarity:'common' },
+  { id:'witch',  name:'Pyre Witch',       cost:4, atk:3, hp:4, art:'🧙‍♀️', bg:'#f2c4d8', text:'Battlecry: deal 2 damage to the enemy hero.', fx:{burn:2}, rarity:'rare' },
+  { id:'tortoise',name:'Basalt Tortoise', cost:5, atk:3, hp:8, art:'🐢', bg:'#c4d8c0', text:'<span class="kw">GUARD</span>', kw:'guard', rarity:'common' },
+  { id:'drake',  name:'Kindling Drake',   cost:5, atk:6, hp:5, art:'🐉', bg:'#f6b8a0', text:'', rarity:'rare' },
+  { id:'phoenix',name:'Ash Phoenix',      cost:6, atk:5, hp:6, art:'🦅', bg:'#ffe0a8', text:'<span class="kw">RUSH</span> Battlecry: restore 4 life.', kw:'rush', fx:{heal:4}, rarity:'epic' },
+  { id:'titan',  name:'Magma Titan',      cost:7, atk:8, hp:8, art:'🌋', bg:'#f0b090', text:'', rarity:'epic' },
+  { id:'spark',  name:'Spark Bolt',       cost:1, kind:'spell', art:'⚡', bg:'#fff3b0', text:'Deal 3 damage to the enemy hero.', fx:{burn:3}, rarity:'common' },
+  { id:'rain',   name:'Ember Rain',       cost:3, kind:'spell', art:'🌧️', bg:'#f8cfa8', text:'Deal 2 damage to all enemy minions.', fx:{aoe:2}, rarity:'rare' },
+  { id:'feast',  name:'Kindled Feast',    cost:2, kind:'spell', art:'🍲', bg:'#ffe8c4', text:'Draw 2 cards.', fx:{draw:2}, rarity:'common' },
+  { id:'mend',   name:'Warm Hearth',      cost:2, kind:'spell', art:'🏠', bg:'#fde6c8', text:'Restore 6 life to your hero.', fx:{heal:6}, rarity:'common' },
+  { id:'nova',   name:'Supernova',        cost:6, kind:'spell', art:'💥', bg:'#ffd9a0', text:'Deal 4 damage to all enemy minions and 2 to the enemy hero.', fx:{aoe:4, burn:2}, rarity:'epic' },
+];
+const byId = {}; for (const c of POOL) byId[c.id] = c;
+const DECK_RECIPE = ['imp','imp','sprite','sprite','hound','hound','acolyte','acolyte','golem','golem',
+  'fox','fox','seer','seer','knight','knight','witch','witch','tortoise','drake','drake','phoenix',
+  'titan','spark','spark','rain','feast','feast','mend','nova'];
+
+/* ================= state ================= */
+let uid = 1;
+function makePlayer(name){
+  return { name, hp:30, maxHp:30, mana:0, maxMana:0, fatigue:0,
+           deck: shuffle(DECK_RECIPE.slice()), hand:[], board:[] };
+}
+let me, foe, turn, phase, selected, busy, stats, gameOver;
+function newGame(){
+  me = makePlayer('You'); foe = makePlayer('The Ashen Warlock');
+  turn = 0; phase = 'title'; selected = null; busy = false; gameOver = false;
+  stats = { turns:0, cards:0, dmg:0 };
+  for (let i = 0; i < 4; i++) drawCard(me, true);
+  for (let i = 0; i < 4; i++) drawCard(foe, true);
+}
+function drawCard(p, silent){
+  if (p.deck.length === 0){
+    p.fatigue++; hurtHero(p, p.fatigue);
+    if (!silent) log(p.name + ' is out of cards — fatigue burns for ' + p.fatigue + '!');
+    return;
+  }
+  if (p.hand.length >= 10){ p.deck.pop(); if (!silent) log(p.name + "'s hand is full — a card burns away."); return; }
+  p.hand.push(p.deck.pop());
+}
+function hurtHero(p, n){
+  p.hp -= n;
+  if (p === foe) stats.dmg += n;
+  flash(p === me ? 'myHero' : 'foeHero', '-' + n, false);
+  checkEnd();
+}
+function healHero(p, n){ p.hp = Math.min(p.maxHp, p.hp + n); flash(p === me ? 'myHero' : 'foeHero', '+' + n, true); }
+function checkEnd(){
+  if (gameOver) return;
+  if (foe.hp <= 0 || me.hp <= 0){
+    gameOver = true;
+    setTimeout(() => showEnd(me.hp > 0 && foe.hp <= 0 ? true : me.hp > foe.hp), 650);
+  }
+}
+function log(msg){ document.getElementById('log').textContent = msg; }
+function flash(elId, text, good){
+  const el = document.getElementById(elId); if (!el) return;
+  el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake');
+  const f = document.createElement('div');
+  f.className = 'dmgFloat' + (good ? ' healFloat' : ''); f.textContent = text;
+  el.style.position = 'relative'; el.appendChild(f);
+  setTimeout(() => f.remove(), 1050);
+}
+function beep(freq, dur){
+  try{
+    const ctx = beep.ctx || (beep.ctx = new (window.AudioContext || window.webkitAudioContext)());
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.frequency.value = freq; o.type = 'triangle';
+    g.gain.setValueAtTime(0.06, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + dur);
+    o.connect(g).connect(ctx.destination); o.start(); o.stop(ctx.currentTime + dur);
+  }catch(e){ /* sound is optional */ }
+}
+
+/* ================= playing cards ================= */
+function summon(p, cardId){
+  const c = byId[cardId];
+  const m = { uid: uid++, id: cardId, atk: c.atk, hp: c.hp, maxHp: c.hp,
+              kw: c.kw || null, ready: c.kw === 'rush', justPlayed: true };
+  p.board.push(m);
+  return m;
+}
+function applyFx(p, enemy, fx){
+  if (!fx) return;
+  if (fx.heal) healHero(p, fx.heal);
+  if (fx.draw) for (let i = 0; i < fx.draw; i++) drawCard(p);
+  if (fx.burn) hurtHero(enemy, fx.burn);
+  if (fx.aoe){
+    for (const m of enemy.board) m.hp -= fx.aoe;
+    sweepDead(enemy);
+  }
+}
+function sweepDead(p){
+  const dead = p.board.filter(m => m.hp <= 0);
+  if (dead.length) log(dead.map(m => byId[m.id].name).join(', ') + ' crumbles to ash.');
+  p.board = p.board.filter(m => m.hp > 0);
+}
+function playFromHand(p, enemy, handIdx){
+  const cardId = p.hand[handIdx], c = byId[cardId];
+  if (c.cost > p.mana) return false;
+  if (c.kind !== 'spell' && p.board.length >= 7) return false;
+  p.mana -= c.cost;
+  p.hand.splice(handIdx, 1);
+  if (p === me) stats.cards++;
+  if (c.kind === 'spell'){
+    log(p.name + ' casts ' + c.name + '.');
+    beep(660, 0.18);
+    applyFx(p, enemy, c.fx);
+  } else {
+    summon(p, cardId);
+    log(p.name + ' plays ' + c.name + ' (' + c.atk + '/' + c.hp + ').');
+    beep(440, 0.14);
+    applyFx(p, enemy, c.fx);
+  }
+  render();
+  return true;
+}
+function attack(attacker, atkOwner, target, defOwner){
+  // target: minion object, or null for the hero
+  attacker.ready = false;
+  beep(220, 0.16);
+  if (target === null){
+    log(byId[attacker.id].name + ' strikes ' + defOwner.name + ' for ' + attacker.atk + '!');
+    hurtHero(defOwner, attacker.atk);
+  } else {
+    log(byId[attacker.id].name + ' trades blows with ' + byId[target.id].name + '.');
+    target.hp -= attacker.atk;
+    attacker.hp -= target.atk;
+    sweepDead(defOwner); sweepDead(atkOwner);
+  }
+  selected = null;
+  render();
+}
+function guardsOf(p){ return p.board.filter(m => m.kw === 'guard'); }
+
+/* ================= turns ================= */
+function startMyTurn(){
+  turn++; stats.turns = turn; phase = 'mine'; busy = false; selected = null;
+  me.maxMana = Math.min(10, me.maxMana + 1); me.mana = me.maxMana;
+  for (const m of me.board){ m.ready = true; m.justPlayed = false; }
+  drawCard(me);
+  log('Your turn — mana ' + me.mana + '/' + me.maxMana + '. Play cards, attack, then end your turn.');
+  beep(523, 0.15);
+  render();
+}
+function endMyTurn(){
+  if (phase !== 'mine' || busy || gameOver) return;
+  phase = 'foe'; busy = true; selected = null;
+  log('The Warlock stirs…');
+  render();
+  setTimeout(foeTurn, 650);
+}
+function foeTurn(){
+  if (gameOver) return;
+  foe.maxMana = Math.min(10, foe.maxMana + 1); foe.mana = foe.maxMana;
+  for (const m of foe.board){ m.ready = true; m.justPlayed = false; }
+  drawCard(foe);
+  render();
+  // play cards greedily: most expensive playable first
+  const playStep = () => {
+    if (gameOver) return;
+    let best = -1, bestCost = -1;
+    foe.hand.forEach((id, i) => {
+      const c = byId[id];
+      if (c.cost <= foe.mana && c.cost > bestCost && (c.kind === 'spell' || foe.board.length < 7)){
+        best = i; bestCost = c.cost;
+      }
+    });
+    if (best >= 0 && playFromHand(foe, me, best)){ setTimeout(playStep, 620); return; }
+    setTimeout(attackStep, 500);
+  };
+  const attackStep = () => {
+    if (gameOver) return;
+    const ready = foe.board.filter(m => m.ready && m.atk > 0);
+    if (!ready.length){ setTimeout(startMyTurn, 550); return; }
+    const m = ready[0];
+    const myGuards = guardsOf(me);
+    let target = null;
+    if (myGuards.length){
+      target = myGuards.slice().sort((a, b) => a.hp - b.hp)[0];
+    } else if (me.board.length && m.atk <= 3 && rnd() < 0.55){
+      // small minions trade into the weakest enemy they can kill
+      const killable = me.board.filter(t => t.hp <= m.atk).sort((a, b) => b.atk - a.atk);
+      target = killable[0] || null;
+    }
+    attack(m, foe, target, me);
+    setTimeout(attackStep, 680);
+  };
+  setTimeout(playStep, 450);
+}
+
+/* ================= rendering ================= */
+const $ = id => document.getElementById(id);
+function cardEl(cardId, opts){
+  const c = byId[cardId];
+  const el = document.createElement('div');
+  el.className = 'card' + (c.kind === 'spell' ? ' spell' : '') +
+    (c.rarity !== 'common' ? ' ' + c.rarity : '') + (opts.cls || '');
+  const atk = opts.atk !== undefined ? opts.atk : c.atk;
+  const hp = opts.hp !== undefined ? opts.hp : c.hp;
+  el.innerHTML =
+    '<div class="cost">' + c.cost + '</div>' +
+    '<div class="art" style="background:' + c.bg + '">' + c.art + '</div>' +
+    '<div class="cname">' + c.name + '</div>' +
+    '<div class="ctext">' + (c.text || '') + '</div>' +
+    (c.kind === 'spell' ? '' :
+      '<div class="atk">' + atk + '</div><div class="hp' + (hp < c.hp ? ' hurt' : '') + '">' + hp + '</div>');
+  return el;
+}
+function manaEl(el, p){
+  el.innerHTML = '';
+  for (let i = 0; i < 10; i++){
+    const d = document.createElement('div');
+    d.className = 'crystal' + (i < p.mana ? ' on' : '');
+    d.style.opacity = i < p.maxMana ? '1' : '0.35';
+    el.appendChild(d);
+  }
+  const t = document.createElement('div');
+  t.className = 'manatext'; t.textContent = p.mana + '/' + p.maxMana + ' 💎';
+  el.appendChild(t);
+}
+function render(){
+  $('foeHpFill').style.width = Math.max(0, foe.hp / foe.maxHp * 100) + '%';
+  $('myHpFill').style.width = Math.max(0, me.hp / me.maxHp * 100) + '%';
+  $('foeHpText').textContent = '❤️ ' + foe.hp + ' / ' + foe.maxHp;
+  $('myHpText').textContent = '❤️ ' + me.hp + ' / ' + me.maxHp;
+  manaEl($('foeMana'), foe); manaEl($('myMana'), me);
+  $('foeDeck').textContent = '🂠 deck ' + foe.deck.length;
+  $('myDeck').textContent = '🂠 deck ' + me.deck.length;
+  $('turnBanner').textContent = phase === 'mine' ? '⚔️ Your turn ' + turn
+    : phase === 'foe' ? '🧙 Warlock\'s turn' : '';
+
+  // foe hand (backs)
+  const fh = $('foeHand'); fh.innerHTML = '';
+  foe.hand.forEach(() => {
+    const b = document.createElement('div'); b.className = 'cardback'; b.textContent = '🔥';
+    fh.appendChild(b);
+  });
+  if (!foe.hand.length) fh.innerHTML = '<div class="emptyNote">the Warlock\'s hand is empty</div>';
+
+  // boards
+  renderBoard($('foeBoard'), foe, true);
+  renderBoard($('myBoard'), me, false);
+
+  // my hand
+  const mh = $('myHand'); mh.innerHTML = '';
+  me.hand.forEach((id, i) => {
+    const c = byId[id];
+    const playable = phase === 'mine' && !busy && c.cost <= me.mana &&
+      (c.kind === 'spell' || me.board.length < 7);
+    const el = cardEl(id, { cls: ' inhand' + (playable ? '' : ' unplayable') });
+    el.title = c.name + ' — cost ' + c.cost;
+    if (playable) el.onclick = () => { if (playFromHand(me, foe, i)) render(); };
+    mh.appendChild(el);
+  });
+  if (!me.hand.length) mh.innerHTML = '<div class="emptyNote">your hand is empty — draw next turn</div>';
+
+  // hero target highlight
+  const canHitHero = selected && guardsOf(foe).length === 0;
+  $('foeHero').classList.toggle('targetable', !!canHitHero);
+  $('endTurn').disabled = phase !== 'mine' || busy || gameOver;
+}
+function renderBoard(el, owner, isFoe){
+  el.innerHTML = '';
+  if (!owner.board.length){
+    el.innerHTML = '<div class="emptyNote">' +
+      (isFoe ? 'no enemy minions — strike the Warlock directly' : 'your board is empty — play a minion') + '</div>';
+    return;
+  }
+  for (const m of owner.board){
+    let cls = ' onboard' + (m.kw === 'guard' ? ' guard' : '');
+    if (!isFoe && phase === 'mine' && m.ready && m.atk > 0) cls += ' ready';
+    if (!isFoe && (!m.ready || phase !== 'mine')) cls += ' tired';
+    if (selected && selected.uid === m.uid) cls += ' selected';
+    const card = cardEl(m.id, { cls, atk: m.atk, hp: m.hp });
+    if (!isFoe){
+      card.onclick = () => {
+        if (phase !== 'mine' || busy || gameOver) return;
+        if (m.ready && m.atk > 0){
+          selected = (selected && selected.uid === m.uid) ? null : m;
+          log(selected ? byId[m.id].name + ' ready — click an enemy minion' +
+            (guardsOf(foe).length ? ' (a Guard blocks the Warlock)' : ' or the Warlock') + ' to attack.'
+            : 'Attack cancelled.');
+          beep(880, 0.08);
+          render();
+        }
+      };
+    } else {
+      const mustHit = guardsOf(foe).length === 0 || m.kw === 'guard';
+      if (selected && mustHit) card.classList.add('targetable');
+      card.onclick = () => {
+        if (!selected || phase !== 'mine' || busy || gameOver) return;
+        if (!mustHit){ log('A Guard minion blocks the way — attack it first!'); return; }
+        attack(selected, me, m, foe);
+      };
+    }
+    el.appendChild(card);
+  }
+}
+$('foeHero').onclick = () => {
+  if (!selected || phase !== 'mine' || busy || gameOver) return;
+  if (guardsOf(foe).length){ log('A Guard minion blocks the way — attack it first!'); return; }
+  attack(selected, me, null, foe);
+};
+
+/* ================= screens ================= */
+function show(id){
+  for (const s of ['titleScreen', 'table', 'endScreen'])
+    $(s).classList.toggle('hidden', s !== id);
+}
+function startGame(){
+  newGame();
+  show('table');
+  startMyTurn();
+}
+function showEnd(won){
+  phase = 'over';
+  $('endIcon').textContent = won ? '🏆' : '🌑';
+  const t = $('endTitle');
+  t.textContent = won ? 'Victory!' : 'Defeat';
+  t.className = 'end ' + (won ? 'win' : 'lose');
+  $('endText').textContent = won
+    ? 'The Ashen Warlock crumbles into cinders. The Emberfall burns bright again — for now.'
+    : 'Your last spark gutters out on the cold hearth. Shuffle up and duel again.';
+  $('stTurns').textContent = stats.turns;
+  $('stCards').textContent = stats.cards;
+  $('stDmg').textContent = stats.dmg;
+  $('stLife').textContent = Math.max(0, me.hp);
+  show('endScreen');
+  beep(won ? 784 : 196, 0.4);
+}
+$('startBtn').onclick = startGame;
+$('againBtn').onclick = startGame;
+$('endTurn').onclick = endMyTurn;
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && phase !== 'mine' && phase !== 'foe') startGame();
+  else if ((e.key === 'e' || e.key === 'E') && phase === 'mine') endMyTurn();
+  else if (e.key === 'r' || e.key === 'R') startGame();
+  else if (e.key === 'Escape'){ selected = null; render(); }
+});
+
+/* ================= screenshot states (?shot=) ================= */
+function shotState(kind){
+  newGame();
+  if (kind === 'title'){ show('titleScreen'); return; }
+  show('table');
+  turn = 6; stats.turns = 6; phase = 'mine';
+  me.maxMana = me.mana = 6; foe.maxMana = foe.mana = 5;
+  me.hp = 24; foe.hp = 19;
+  me.hand = ['drake', 'rain', 'sprite', 'witch', 'mend'];
+  foe.hand = ['knight', 'fox', 'spark', 'seer'];
+  me.deck = me.deck.slice(0, 17); foe.deck = foe.deck.slice(0, 16);
+  const a = summon(me, 'knight'); a.ready = true; a.justPlayed = false;
+  const b = summon(me, 'golem'); b.ready = true; b.justPlayed = false; b.hp = 3;
+  const c = summon(me, 'fox'); c.ready = true; c.justPlayed = false;
+  const d = summon(foe, 'tortoise'); d.hp = 6;
+  const e2 = summon(foe, 'hound');
+  const f = summon(foe, 'witch');
+  selected = a;
+  stats.cards = 11; stats.dmg = 14;
+  log('Charcoal Knight ready — click an enemy minion (a Guard blocks the Warlock) to attack.');
+  if (kind === 'win'){ foe.hp = 0; me.hp = 17; stats.turns = 9; showEnd(true); return; }
+  if (kind === 'lose'){ me.hp = 0; foe.hp = 8; stats.turns = 11; showEnd(false); return; }
+  render();
+}
+const shot = params.get('shot');
+if (shot) shotState(shot);
+else { newGame(); show('titleScreen'); }
+</script>
+</body>
+</html>
